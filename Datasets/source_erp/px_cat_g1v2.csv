@@ -1,0 +1,9 @@
+id,cat,subcat,maintenance
+AC_BR,Accessories,Bike Racks,Yes
+AC_BS,Accessories,Bike Stands,No
+AC_HE,Accessories,Helmets,Yes
+BI_MB,Bikes,Mountain Bikes,Yes
+BI_RB,Bikes,Road Bikes,Yes
+CL_SO,Clothing,Socks,No
+CO_RF,Components,Road Frames,Yes
+CO_TF,Components,Touring Frames,Yes
