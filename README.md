@@ -1,50 +1,49 @@
 # SQL Server Data Warehouse
 
-A data warehousing and analytics project built with SQL Server, using ETL processes, data modelling, and SQL-based analytics to turn ERP and CRM sales data into actionable insights.
+A medallion data warehouse that consolidates ERP and CRM sales data into one analytics-ready model, built with SQL Server and T-SQL. The goal is the one every finance and sales team recognises: two source systems, two versions of the truth, and reporting that needs a single, governed answer.
+
+**Stack:** SQL Server · T-SQL · stored-procedure ETL · dimensional (star-schema) modelling
+**Pattern:** Medallion — Bronze (raw) → Silver (cleansed, conformed) → Gold (analytics-ready)
+
+```mermaid
+flowchart LR
+    A[ERP CSV extracts] --> C[(Bronze<br/>raw, as landed)]
+    B[CRM CSV extracts] --> C
+    C -->|cleanse + conform| D[(Silver<br/>quality-resolved)]
+    D -->|dimensional model| E[(Gold<br/>star schema)]
+    E --> F[SQL analytics<br/>customers · products · sales]
+```
 
 ## Architecture
 
-Medallion architecture with three layers:
-
-- **Bronze** — raw data imported from source systems (ERP and CRM CSV files), loaded with stored procedures such as `bronze.proc_load_bronze`
-- **Silver** — cleansed and conformed data, with data-quality issues resolved before analysis
-- **Gold** — analytics-ready, user-friendly data model for reporting and analytical queries
-
-## Tech stack
-
-SQL Server · T-SQL · ETL · dimensional / star-schema data modelling
+- **Bronze** — raw ERP and CRM data landed as-is via `bronze.load_bronze`, a stored procedure using `BULK INSERT` with truncate-and-load semantics, batch timing, and `TRY/CATCH` error handling. Bronze is never edited by hand; it is the audit trail.
+- **Silver** — cleansed and conformed entities: deduplication, standardised codes and dates, and data-quality issues resolved before anything reaches reporting.
+- **Gold** — a user-friendly star schema (facts and dimensions) designed for analytical queries on customer behaviour, product performance, and sales trends.
 
 ## Repository structure
 
-- `Datasets/` — source data files
-- `Documents/` — project documentation
-- `Scripts/` — SQL scripts for building and loading the warehouse
-- `Tests/` — data-quality checks
+```
+├── Datasets/     # Source ERP / CRM extracts
+├── Documents/    # Data model documentation for stakeholders
+├── Scripts/
+│   ├── init_database.sql        # Database + schema initialisation
+│   └── bronze/                  # Bronze DDL and load procedure
+└── Tests/        # Data-quality checks
+```
 
 ## How to run
 
-1. Create the warehouse database in SQL Server.
-2. Run the SQL scripts in `Scripts/` in layer order (bronze, silver, gold), including the bronze load procedure.
-3. Run the checks in `Tests/` to validate data quality.
+1. Run `Scripts/init_database.sql` to create the warehouse database and medallion schemas.
+2. Run the bronze DDL in `Scripts/bronze/ddl_bronze.sql`.
+3. Load source data with `EXEC bronze.load_bronze;` (adjust the CSV paths to your environment).
+4. Run the quality checks in `Tests/` to validate each layer before querying gold.
 
 ## Project scope
 
-### Building the data warehouse (data engineering)
+**Data engineering** — consolidate two source systems into a single model; resolve quality issues in silver, not in reports; document the model so business stakeholders and analysts can trust it. Scope is the latest dataset (no historisation), stated explicitly rather than discovered later.
 
-**Objective:** develop a modern data warehouse using SQL Server to consolidate sales data, enabling analytical reporting and informed decision-making.
+**Analytics** — SQL-based reporting on customer behaviour, product performance, and sales trends, built on the gold layer so every metric has one definition.
 
-- **Data sources:** import data from two source systems (ERP and CRM) provided as CSV files
-- **Data quality:** cleanse and resolve data-quality issues prior to analysis
-- **Integration:** combine both sources into a single, user-friendly data model designed for analytical queries
-- **Scope:** focus on the latest dataset only; historization of data is not required
-- **Documentation:** provide clear documentation of the data model to support business stakeholders and analytics teams
+## Status
 
-### BI: analytics & reporting (data analysis)
-
-**Objective:** develop SQL-based analytics to deliver detailed insights into:
-
-- **Customer behavior**
-- **Product performance**
-- **Sales trends**
-
-These insights support stakeholders with key business metrics for strategic decision-making.
+Bronze ingestion layer is implemented and runnable in this repository. Silver cleansing models, the gold star schema, and the test suite are the active build-out — the architecture above is the contract they are being built against.
