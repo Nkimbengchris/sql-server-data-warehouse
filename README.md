@@ -1,5 +1,7 @@
 # Reconciling sales across CRM and ERP
 
+[![Run checks](https://github.com/Nkimbengchris/sql-server-data-warehouse/actions/workflows/fixtures.yml/badge.svg)](https://github.com/Nkimbengchris/sql-server-data-warehouse/actions/workflows/fixtures.yml)
+
 **Why does the monthly report show 15,401 when the warehouse shows 16,601?** One order has an invalid date. It belongs in the total, but placing it in a month would invent a transaction date.
 
 | Step | Amount | Explanation |
