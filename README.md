@@ -19,18 +19,19 @@
 Run `python3 Tests/check_sample.py` with Python 3.10 or later. This independent check reads all six CSV files, checks ERP coverage and computes the expected totals. The SQL tests below verify the actual views in SQL Server.
 
 ```mermaid
-flowchart LR
-  CRM[CRM extracts] --> B[(Bronze)]
-  ERP[ERP extracts] --> B
-  B --> S[Silver refresh]
-  S --> C[10 customers]
-  S --> P[8 current products]
-  S --> F[11 sales lines]
-  C --> F
-  P --> F
-  F --> M[Monthly trend]
-  F --> U[Undated amount]
+flowchart TD
+  A["Six CRM and ERP files to SQL Server Bronze"] --> B["Clean and reload Silver tables"]
+  B --> C["gold.dim_customers"]
+  B --> D["Silver sales lines"]
+  B --> E["gold.dim_products"]
+  C --> F["gold.fact_sales view at line level"]
+  D --> F
+  E --> F
+  F --> G["Monthly trend 15,401"]
+  F --> H["Undated sales 1,200"]
 ```
+
+Gold contains three views. The sales view left joins the customer and current product dimensions to each Silver sales line. The two report totals reconcile to 16,601. The [sample assertions](Tests/sample_totals.sql) check both the join results and the date split.
 
 ## Run on SQL Server 2022
 
