@@ -10,7 +10,7 @@ Grain: **one row per customer** (CRM master record, enriched from ERP).
 
 | Column | Type | Definition |
 |--------|------|------------|
-| customer_key | INT | Surrogate key generated in the warehouse. Join fact tables on this. |
+| customer_key | BIGINT | Snapshot-local surrogate key generated in the warehouse. Join fact tables on this. |
 | customer_id | INT | CRM natural key (`cst_id`). |
 | customer_number | NVARCHAR | CRM customer number (`cst_key`), the join key to ERP. |
 | first_name / last_name | NVARCHAR | Trimmed CRM names. |
@@ -28,7 +28,7 @@ exposes only the current version (`prd_end_dt IS NULL`).
 
 | Column | Type | Definition |
 |--------|------|------------|
-| product_key | INT | Surrogate key generated in the warehouse. |
+| product_key | BIGINT | Snapshot-local surrogate key generated in the warehouse. |
 | product_id | INT | CRM product id of the current version. |
 | product_number | NVARCHAR | Product key with the category prefix removed (e.g. `FR-R92B-58`). Sales lines join on this. |
 | product_name | NVARCHAR | Product name as in CRM. |
@@ -46,8 +46,8 @@ Grain: **one row per sales line** (order + product).
 | Column | Type | Definition |
 |--------|------|------------|
 | order_number | NVARCHAR | Source order number. Count distinct values for order count. |
-| product_key | INT | Foreign key to `gold.dim_products`. |
-| customer_key | INT | Foreign key to `gold.dim_customers`. |
+| product_key | BIGINT | Foreign key to `gold.dim_products`. |
+| customer_key | BIGINT | Foreign key to `gold.dim_customers`. |
 | order_date / shipping_date / due_date | DATE | Converted from `YYYYMMDD` integers in silver; invalid source values are NULL, never guessed. |
 | sales_amount | INT | Line revenue. Guaranteed `= quantity * price` by the silver repair rule and the quality gate. |
 | quantity | INT | Units on the line. |
@@ -55,7 +55,7 @@ Grain: **one row per sales line** (order + product).
 
 ## Layer rules (the short version)
 
-- **Bronze** is raw and append-only in spirit: landed as-is, never hand-edited.
+- **Bronze** is a full refresh of six source files.
 - **Silver** is where quality is enforced: deduplication, standardised values,
   repaired measures, real dates. If a value is wrong in silver, fix the rule
   in `silver.load_silver`, not the row.

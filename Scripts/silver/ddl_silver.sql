@@ -1,24 +1,5 @@
-/*
-===============================================================================
-DDL Script: Create Silver Tables
-===============================================================================
-Script Purpose:
-    Creates the cleansed, conformed tables in the 'silver' schema. Silver keeps
-    the source-system shape (one table per bronze table) so lineage stays
-    obvious, but every column is typed, trimmed, and standardised. The only
-    structural additions are:
-      - silver.crm_prd_info.cat_id   (category key split out of prd_key)
-      - dwh_create_date              (load timestamp for auditability)
-
-    Run this script to re-define the DDL structure of the silver tables.
-    Existing silver tables are dropped and recreated.
-===============================================================================
-*/
-
-IF OBJECT_ID('silver.crm_cust_info', 'U') IS NOT NULL
-    DROP TABLE silver.crm_cust_info;
-GO
-
+-- Create missing tables only. Schema migrations are separate.
+IF OBJECT_ID(N'silver.crm_cust_info', 'U') IS NULL
 CREATE TABLE silver.crm_cust_info (
     cst_id              INT,
     cst_key             NVARCHAR(50),
@@ -31,10 +12,7 @@ CREATE TABLE silver.crm_cust_info (
 );
 GO
 
-IF OBJECT_ID('silver.crm_prd_info', 'U') IS NOT NULL
-    DROP TABLE silver.crm_prd_info;
-GO
-
+IF OBJECT_ID(N'silver.crm_prd_info', 'U') IS NULL
 CREATE TABLE silver.crm_prd_info (
     prd_id          INT,
     cat_id          NVARCHAR(50),
@@ -48,10 +26,7 @@ CREATE TABLE silver.crm_prd_info (
 );
 GO
 
-IF OBJECT_ID('silver.crm_sales_details', 'U') IS NOT NULL
-    DROP TABLE silver.crm_sales_details;
-GO
-
+IF OBJECT_ID(N'silver.crm_sales_details', 'U') IS NULL
 CREATE TABLE silver.crm_sales_details (
     sls_ord_num     NVARCHAR(50),
     sls_prd_key     NVARCHAR(50),
@@ -66,10 +41,7 @@ CREATE TABLE silver.crm_sales_details (
 );
 GO
 
-IF OBJECT_ID('silver.erp_loc_a101', 'U') IS NOT NULL
-    DROP TABLE silver.erp_loc_a101;
-GO
-
+IF OBJECT_ID(N'silver.erp_loc_a101', 'U') IS NULL
 CREATE TABLE silver.erp_loc_a101 (
     cid             NVARCHAR(50),
     cntry           NVARCHAR(50),
@@ -77,10 +49,7 @@ CREATE TABLE silver.erp_loc_a101 (
 );
 GO
 
-IF OBJECT_ID('silver.erp_cust_az12', 'U') IS NOT NULL
-    DROP TABLE silver.erp_cust_az12;
-GO
-
+IF OBJECT_ID(N'silver.erp_cust_az12', 'U') IS NULL
 CREATE TABLE silver.erp_cust_az12 (
     cid             NVARCHAR(50),
     bdate           DATE,
@@ -89,10 +58,7 @@ CREATE TABLE silver.erp_cust_az12 (
 );
 GO
 
-IF OBJECT_ID('silver.erp_px_cat_g1v2', 'U') IS NOT NULL
-    DROP TABLE silver.erp_px_cat_g1v2;
-GO
-
+IF OBJECT_ID(N'silver.erp_px_cat_g1v2', 'U') IS NULL
 CREATE TABLE silver.erp_px_cat_g1v2 (
     id              NVARCHAR(50),
     cat             NVARCHAR(50),

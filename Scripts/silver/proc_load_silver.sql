@@ -36,7 +36,11 @@ Usage Example:
 CREATE OR ALTER PROCEDURE silver.load_silver AS
 BEGIN
     DECLARE @start_time DATETIME, @end_time DATETIME, @batch_start_time DATETIME, @batch_end_time DATETIME;
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    IF @@TRANCOUNT <> 0 THROW 51000, 'Run this refresh outside a transaction.', 1;
     BEGIN TRY
+        BEGIN TRANSACTION;
         SET @batch_start_time = GETDATE();
         PRINT '================================================';
         PRINT 'Loading Silver Layer';
@@ -75,7 +79,7 @@ BEGIN
             SELECT *,
                    ROW_NUMBER() OVER (
                        PARTITION BY cst_id
-                       ORDER BY cst_create_date DESC
+                       ORDER BY cst_create_date DESC, cst_key, cst_lastname, cst_firstname, cst_gndr, cst_marital_status
                    ) AS rn
             FROM bronze.crm_cust_info
             WHERE cst_id IS NOT NULL
@@ -98,7 +102,7 @@ BEGIN
             prd_id,
             REPLACE(SUBSTRING(prd_key, 1, 5), '-', '_') AS cat_id,
             SUBSTRING(prd_key, 7, LEN(prd_key))         AS prd_key,
-            prd_nm,
+            TRIM(prd_nm),
             COALESCE(prd_cost, 0)                       AS prd_cost,
             CASE UPPER(TRIM(prd_line))
                 WHEN 'M' THEN 'Mountain'
@@ -135,31 +139,22 @@ BEGIN
             sls_ord_num,
             sls_prd_key,
             sls_cust_id,
-            CASE WHEN sls_order_dt <= 0 OR LEN(CAST(sls_order_dt AS NVARCHAR)) <> 8
-                 THEN NULL
-                 ELSE CAST(CAST(sls_order_dt AS NVARCHAR) AS DATE)
-            END AS sls_order_dt,
-            CASE WHEN sls_ship_dt <= 0 OR LEN(CAST(sls_ship_dt AS NVARCHAR)) <> 8
-                 THEN NULL
-                 ELSE CAST(CAST(sls_ship_dt AS NVARCHAR) AS DATE)
-            END AS sls_ship_dt,
-            CASE WHEN sls_due_dt <= 0 OR LEN(CAST(sls_due_dt AS NVARCHAR)) <> 8
-                 THEN NULL
-                 ELSE CAST(CAST(sls_due_dt AS NVARCHAR) AS DATE)
-            END AS sls_due_dt,
-            -- Repair the identity sales = quantity * price where source broke it
-            CASE WHEN sls_sales IS NULL
-                   OR sls_sales <= 0
-                   OR sls_sales <> sls_quantity * ABS(sls_price)
-                 THEN sls_quantity * ABS(sls_price)
-                 ELSE sls_sales
-            END AS sls_sales,
-            sls_quantity,
-            CASE WHEN sls_price IS NULL OR sls_price <= 0
-                 THEN sls_sales / NULLIF(sls_quantity, 0)
-                 ELSE sls_price
-            END AS sls_price
-        FROM bronze.crm_sales_details;
+            TRY_CONVERT(date, CONVERT(varchar(12), sls_order_dt), 112) AS sls_order_dt,
+            TRY_CONVERT(date, CONVERT(varchar(12), sls_ship_dt), 112) AS sls_ship_dt,
+            TRY_CONVERT(date, CONVERT(varchar(12), sls_due_dt), 112) AS sls_due_dt,
+            sd.sls_quantity * resolved.unit_price AS sls_sales,
+            sd.sls_quantity,
+            resolved.unit_price AS sls_price
+        FROM bronze.crm_sales_details sd
+        CROSS APPLY (SELECT CASE
+            WHEN sd.sls_price <> 0 THEN ABS(sd.sls_price)
+            WHEN sd.sls_sales > 0 AND sd.sls_quantity > 0
+                 AND sd.sls_sales % NULLIF(sd.sls_quantity, 0) = 0
+                THEN sd.sls_sales / NULLIF(sd.sls_quantity, 0)
+        END AS unit_price) resolved;
+        IF EXISTS (SELECT 1 FROM silver.crm_sales_details
+                   WHERE sls_price IS NULL OR sls_quantity IS NULL OR sls_quantity <= 0)
+            THROW 51001, 'Unresolvable price or quantity. Silver rolled back.', 1;
         SET @end_time = GETDATE();
         PRINT '>> Load Duration: ' + CAST(DATEDIFF(second, @start_time, @end_time) AS NVARCHAR) + ' seconds';
         PRINT '>> -------------';
@@ -233,14 +228,11 @@ BEGIN
         PRINT 'Loading Silver Layer is Completed';
         PRINT '   - Total Load Duration: ' + CAST(DATEDIFF(SECOND, @batch_start_time, @batch_end_time) AS NVARCHAR) + ' seconds';
         PRINT '==========================================';
+    COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
-        PRINT '==========================================';
-        PRINT 'ERROR OCCURRED DURING LOADING SILVER LAYER';
-        PRINT 'Error Message: ' + ERROR_MESSAGE();
-        PRINT 'Error Number: ' + CAST(ERROR_NUMBER() AS NVARCHAR);
-        PRINT 'Error State: ' + CAST(ERROR_STATE() AS NVARCHAR);
-        PRINT '==========================================';
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
     END CATCH
-END
+END;
 GO

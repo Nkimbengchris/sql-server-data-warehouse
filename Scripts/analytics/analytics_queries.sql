@@ -104,3 +104,10 @@ GROUP BY
     END
 ORDER BY segment_revenue DESC;
 GO
+
+-- Reconcile monthly reporting to the full population.
+SELECT SUM(sales_amount) AS all_sales,
+       SUM(CASE WHEN order_date IS NULL THEN sales_amount ELSE 0 END) AS undated,
+       SUM(CASE WHEN order_date IS NOT NULL THEN sales_amount ELSE 0 END) AS dated
+FROM gold.fact_sales;
+GO

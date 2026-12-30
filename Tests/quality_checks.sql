@@ -18,6 +18,7 @@ Script Purpose:
 ===============================================================================
 */
 
+DROP TABLE IF EXISTS #quality_results;
 WITH checks AS (
     -- Key integrity -----------------------------------------------------------
     SELECT 'silver.crm_cust_info: null or duplicate cst_id' AS check_name,
@@ -61,7 +62,7 @@ WITH checks AS (
     SELECT 'silver.crm_sales_details: sales <> quantity * price',
            COUNT(*)
     FROM silver.crm_sales_details
-    WHERE sls_sales <> sls_quantity * sls_price
+    WHERE sls_sales IS NULL OR sls_price IS NULL OR sls_quantity IS NULL OR sls_sales <> sls_quantity * sls_price
 
     UNION ALL
     SELECT 'silver.crm_sales_details: non-positive quantity or price',
@@ -91,17 +92,24 @@ WITH checks AS (
     WHERE product_key IS NULL OR customer_key IS NULL
 
     UNION ALL
-    SELECT 'gold.dim_customers: duplicate customer_key',
-           COUNT(*)
+    SELECT 'gold.dim_customers: duplicate customer_id', COUNT(*)
+    FROM (SELECT customer_id FROM gold.dim_customers GROUP BY customer_id HAVING COUNT(*) > 1) d
+    UNION ALL
+    SELECT 'gold.dim_products: duplicate product number', COUNT(*)
+    FROM (SELECT product_number FROM gold.dim_products GROUP BY product_number HAVING COUNT(*) > 1) d
+    UNION ALL
+    SELECT 'gold.fact_sales: missing or multiplied lines and amounts', COUNT(*)
     FROM (
-        SELECT customer_key FROM gold.dim_customers
-        GROUP BY customer_key HAVING COUNT(*) > 1
-    ) d
+        SELECT COUNT_BIG(*) AS line_count, SUM(CAST(sls_sales AS bigint)) AS amount
+        FROM silver.crm_sales_details
+    ) s CROSS JOIN (
+        SELECT COUNT_BIG(*) AS line_count, SUM(CAST(sales_amount AS bigint)) AS amount
+        FROM gold.fact_sales
+    ) g WHERE s.line_count = 0 OR s.line_count <> g.line_count OR s.amount <> g.amount
 )
-SELECT
-    check_name,
-    violations,
-    CASE WHEN violations = 0 THEN 'PASS' ELSE 'FAIL' END AS status
-FROM checks
-ORDER BY status DESC, check_name;
+SELECT check_name, violations, CASE WHEN violations = 0 THEN 'PASS' ELSE 'FAIL' END AS status
+INTO #quality_results FROM checks;
+SELECT * FROM #quality_results ORDER BY violations DESC, check_name;
+IF EXISTS (SELECT 1 FROM #quality_results WHERE violations > 0)
+    THROW 51002, 'Warehouse quality checks failed.', 1;
 GO
